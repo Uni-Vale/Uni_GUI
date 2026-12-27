@@ -1,0 +1,23 @@
+# Каждый пример - отдельный исполняемый файл. Оконные на Windows - без консоли.
+function(uni_example name library)
+  add_executable(${name} ${name}.cpp)
+  target_link_libraries(${name} PRIVATE ${library})
+  if(WIN32)
+    set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE TRUE)
+    if(MSVC)
+      target_link_options(${name} PRIVATE /ENTRY:mainCRTStartup)
+    endif()
+  endif()
+  install(TARGETS ${name} RUNTIME DESTINATION .)
+endfunction()
+
+uni_example(tray_only uniwindow::tray)
+
+if(UNI_BUILD_WINDOW)
+  uni_example(demo uniwindow::window)
+  uni_example(tray_window uniwindow::window)
+  uni_example(demo_qml uniwindow::window)
+  uni_example(gallery uniwindow::window)
+  qt_add_resources(demo_qml "demo_qml_files" PREFIX "/demo" FILES Page.qml)
+  qt_add_resources(gallery "gallery_files" PREFIX "/gallery" FILES Stars.qml)
+endif()

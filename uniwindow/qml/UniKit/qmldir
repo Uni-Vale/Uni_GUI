@@ -1,0 +1,17 @@
+module UniKit
+singleton Theme 1.0 Theme.qml
+IconGlyph 1.0 IconGlyph.qml
+MiniButton 1.0 MiniButton.qml
+HintPlate 1.0 HintPlate.qml
+PillSwitch 1.0 PillSwitch.qml
+ParamSlider 1.0 ParamSlider.qml
+AerogelBackdrop 1.0 AerogelBackdrop.qml
+UniConfirm 1.0 UniConfirm.qml
+UniSettings 1.0 UniSettings.qml
+UniActions 1.0 UniActions.qml
+UniShell 1.0 UniShell.qml
+UniNode 1.0 UniNode.qml
+UniKids 1.0 UniKids.qml
+UniDialog 1.0 UniDialog.qml
+UniBrowser 1.0 UniBrowser.qml
+UniButton 1.0 UniButton.qml
