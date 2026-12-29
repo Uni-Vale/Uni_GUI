@@ -318,11 +318,16 @@ class UniApp:
         self._bridge.pageChanged.emit()
         self._bridge.set_state(content=self._qml_url(qml_file), bleed="1" if bleed else "")
 
-    def set_settings_content(self, qml_file: str | Path, *, width: int = 0, **context: Any) -> None:
-        """Свой блок внутри панели настроек, под «Видом окна»; width - ширина панели."""
+    def set_settings_content(self, qml_file: str | Path, *, width: int = 0, replace: bool = False,
+                             **context: Any) -> None:
+        """Свой блок внутри панели настроек, под «Видом окна»; width - ширина панели.
+
+        replace=True - блок заменяет собой и строки switch/slider, и «Вид окна».
+        """
         self._add_context(context)
         if width:
             self._bridge.set_info("settingsWidth", int(width))
+        self._bridge.set_info("settingsReplace", bool(replace))
         self._bridge.set_state(settings=self._qml_url(qml_file))
 
     def _add_context(self, context: dict[str, Any]) -> None:
@@ -726,7 +731,6 @@ class UniApp:
         get = lambda key, default: self.settings.get("window", key, default)
         width = max(self._min_size[0], get("width", self._size[0]))
         height = max(self._min_size[1], get("height", self._size[1]))
-        width = width if self.features.resizable_width else self._size[0]
         height = height if self.features.resizable_height else self._size[1]
         window.resize(int(width), int(height))
         x, y = get("x", -1), get("y", -1)

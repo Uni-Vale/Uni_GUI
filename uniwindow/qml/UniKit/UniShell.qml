@@ -191,6 +191,7 @@ Window {
 
         // ---- содержимое ----------------------------------------------------
         Item {
+            z: win.bleed ? 1 : 0        // своя страница «в край» может заходить под кнопки заголовка
             anchors.fill: parent
             anchors.leftMargin: win.fullScreen || win.bleed ? 0 : 16
             anchors.rightMargin: win.fullScreen || win.bleed ? 0 : 16
@@ -413,6 +414,36 @@ Window {
 
         UniConfirm { id: confirmDialog; anchors.fill: parent; z: 420; onAccepted: uni.confirmAccepted() }
     }
+
+    // ---- смена стиля: снимок прежнего вида растворяется поверх нового ----------
+    Image {
+        id: snapshot
+        property var grab: null
+        anchors.fill: parent
+        z: 900
+        visible: opacity > 0
+        opacity: 0
+        SequentialAnimation {
+            id: snapshotFade
+            PauseAnimation { duration: 90 }          // новые значения успевают примениться
+            NumberAnimation { target: snapshot; property: "opacity"; to: 0; duration: 380; easing.type: Easing.InOutQuad }
+            ScriptAction { script: { snapshot.source = ""; snapshot.grab = null; } }
+        }
+    }
+    function crossfade(action, animate) {
+        if (!animate || !win.visible || snapshotFade.running) { action(); return; }
+        var ratio = Screen.devicePixelRatio;
+        var started = surface.grabToImage(function (result) {
+            snapshot.grab = result;                  // держит картинку живой
+            snapshot.source = result.url;
+            snapshot.opacity = 1;
+            action();
+            snapshotFade.restart();
+        }, Qt.size(Math.round(surface.width * ratio), Math.round(surface.height * ratio)));
+        if (!started) action();
+    }
+    // присваивание, а не Binding: функцию тот записать в свойство не даёт
+    Item { Component.onCompleted: Theme.crossfade = win.crossfade }
 
     // ---- изменение размера: все 4 стороны и 4 угла --------------------------
     Repeater {

@@ -408,7 +408,7 @@ This project is licensed under the **MIT License**. See [`LICENSE`](LICENSE).
 | `parent: Theme.overlayLayer` (QML) | панели и диалоги на всё окно |
 | `uni.overlayState(blocked, modal)` (QML) | сообщить оболочке, что открыта своя панель или диалог |
 | `uni.setHeader / setStatus / setCover`, сигнал `uni.escaped` (QML) | заголовок, индикатор, фон, Esc |
-| `set_settings_content(qml, width=…)` / `setSettingsContent` | свой блок в панели настроек |
+| `set_settings_content(qml, width=…)` / `setSettingsContent` | свой блок в панели настроек; `replace=True` заменяет им стандартные пункты. `Theme.crossfade(fn, animate)` — плавный переход при смене вида |
 | `set_strings({...})` / `setStrings` | перевод и свои подписи; `hint:<ключ>` — подсказки |
 | `view`, `set_view`, `on_view` / `view`, `setView`, `onView` | «Вид окна» из кода, синхронизация со своим хранилищем |
 | `claim_instance(args)` / `claimInstance` | проверка второго экземпляра до `run()` |

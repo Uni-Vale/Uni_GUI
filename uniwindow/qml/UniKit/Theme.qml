@@ -26,6 +26,9 @@ QtObject {
         return true;
     }
     // Слой на всё окно для панелей и диалогов приложения: parent: Theme.overlayLayer
+    // Cross-fades the whole window over a change of look: crossfade(action, animate).
+    // The shell installs the real one.
+    property var crossfade: function (action, animate) { action(); }
     property Item overlayLayer: null
     // Замены и переводы строк оболочки (UniApp.set_strings).
     property var strings: ({})

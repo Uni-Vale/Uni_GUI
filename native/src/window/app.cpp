@@ -151,7 +151,6 @@ struct App::Private : QObject {
         const WindowFeatures& f = bridge->featureSet;
         int width = std::max(options.minSize.width(), get("width", options.size.width()));
         int height = std::max(options.minSize.height(), get("height", options.size.height()));
-        if (!f.get("resizable_width")) width = options.size.width();
         if (!f.get("resizable_height")) height = options.size.height();
         window->resize(width, height);
         const int x = get("x", -1), y = get("y", -1);
@@ -581,10 +580,12 @@ void App::setContent(const QString& qmlFile, const QList<QPair<QString, QObject*
     d->bridge->setState({{"content", toUrl(qmlFile).toString()}, {"bleed", bleed ? "1" : ""}});
 }
 
-void App::setSettingsContent(const QString& qmlFile, int width, const QList<QPair<QString, QObject*>>& context) {
+void App::setSettingsContent(const QString& qmlFile, int width, const QList<QPair<QString, QObject*>>& context,
+                             bool replace) {
     if (!context.isEmpty() && d->window) throw std::runtime_error("context objects must be passed before run()");
     d->context += context;
     if (width > 0) d->bridge->info.insert("settingsWidth", width);
+    d->bridge->info.insert("settingsReplace", replace);
     d->bridge->setState({{"settings", toUrl(qmlFile).toString()}});
 }
 

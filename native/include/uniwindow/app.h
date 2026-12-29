@@ -128,7 +128,7 @@ public:
     void setContent(const QString& qmlFile, const QList<QPair<QString, QObject*>>& context = {}, bool bleed = false);
     // свой блок в панели настроек; width - ширина панели (0 - обычная).
     void setSettingsContent(const QString& qmlFile, int width = 0,
-                            const QList<QPair<QString, QObject*>>& context = {});
+                            const QList<QPair<QString, QObject*>>& context = {}, bool replace = false);
 
     // -- вид окна и строки оболочки
     QVariant view(const QString& key) const;            // ui_style, glass, glass_opacity, aero_* ...

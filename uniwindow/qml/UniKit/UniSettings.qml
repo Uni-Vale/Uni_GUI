@@ -76,8 +76,14 @@ Rectangle {
             width: parent.width
             spacing: 10
 
+            // приложение может нарисовать эти разделы само: set_settings_content(replace=True)
+            ColumnLayout {
+            visible: !uni.info.settingsReplace
+            Layout.fillWidth: true
+            spacing: 10
+
             Repeater {
-                model: uni.settingsItems
+                model: uni.info.settingsReplace ? [] : uni.settingsItems
                 Loader {
                     id: entry
                     required property var modelData
@@ -120,7 +126,7 @@ Rectangle {
                         required property var modelData
                         text: modelData[1]
                         selected: root.view.ui_style === modelData[0]
-                        onClicked: uni.setView("ui_style", modelData[0])
+                        onClicked: if (!selected) Theme.crossfade(() => uni.setView("ui_style", modelData[0]), true)
                     }
                 }
             }
@@ -151,6 +157,8 @@ Rectangle {
                     backendValue: root.view[modelData.hint]
                     onMoved: function (v) { modelData.commit(v) }
                 }
+            }
+
             }
 
             // свой блок настроек приложения (UniApp.set_settings_content)
