@@ -6,6 +6,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocalSocket>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #include "uniwindow/common.h"
 
@@ -44,6 +47,9 @@ SingleInstance::~SingleInstance() { release(); }
 bool SingleInstance::acquire() { return lock_.tryLock(0); }
 
 bool SingleInstance::send(const QStringList& args) const {
+#ifdef Q_OS_WIN
+    AllowSetForegroundWindow(ASFW_ANY);     // первый экземпляр может выйти на передний план
+#endif
     const QByteArray line = QJsonDocument(QJsonArray::fromStringList(args)).toJson(QJsonDocument::Compact) + '\n';
     for (int attempt = 0; attempt < 15; ++attempt) {     // первый экземпляр может ещё запускаться
         QLocalSocket socket;

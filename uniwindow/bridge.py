@@ -96,6 +96,11 @@ class Bridge(QObject):
     pickRequested = Signal("QVariantMap")
     pickCancel = Signal(str)
     dialogRequested = Signal()
+    stringsChanged = Signal()
+    overlayChanged = Signal()
+    settingsOpenChanged = Signal()
+    settingsRequested = Signal(bool)
+    escaped = Signal()
 
     def __init__(self, info: dict[str, str], view: dict[str, Any]) -> None:
         super().__init__()
@@ -107,7 +112,12 @@ class Bridge(QObject):
         self.right: list[Action] = []
         self.items: list[Item] = []
         self.state: dict[str, str] = {"header": "", "status": "", "cover": "", "content": "",
-                                      "hintIcon": "image", "hintTitle": "", "hintText": ""}
+                                      "hintIcon": "image", "hintTitle": "", "hintText": "",
+                                      "bleed": "", "settings": ""}
+        self.string_table: dict[str, str] = {}
+        self.overlay_blocked = False
+        self.overlay_modal = False
+        self.settings_open = False
         self.shortcut_callbacks: list[tuple[str, Callable]] = []
         self.drop_callback: Callable | None = None
         self.confirm_callback: Callable | None = None
@@ -127,6 +137,10 @@ class Bridge(QObject):
         self._was_maximized = False
 
     info = Property("QVariantMap", lambda s: s._info, constant=True)
+    strings = Property("QVariantMap", lambda s: dict(s.string_table), notify=stringsChanged)
+    overlayBlocked = Property(bool, lambda s: s.overlay_blocked, notify=overlayChanged)
+    overlayModal = Property(bool, lambda s: s.overlay_modal, notify=overlayChanged)
+    settingsOpen = Property(bool, lambda s: s.settings_open, notify=settingsOpenChanged)
     view = Property("QVariantMap", lambda s: dict(s.view_values), notify=viewChanged)
     ui = Property("QVariantMap", lambda s: dict(s.state), notify=stateChanged)
     topActions = Property("QVariantList", lambda s: list(s.top), notify=itemsChanged)
@@ -175,9 +189,51 @@ class Bridge(QObject):
         if self.picker is not None and self.picker.ident == ident:
             self.picker_done([], reason, "")
 
+    def set_info(self, key: str, value: Any) -> None:
+        """Постоянные свойства оболочки; задаются до загрузки QML."""
+        self._info = {**self._info, key: value}
+
     def set_state(self, **values: str) -> None:
         self.state.update(values)
         self.stateChanged.emit()
+
+    # -- своя страница и слой приложения ---------------------------------------
+    @Slot(bool, bool)
+    def overlayState(self, blocked: bool, modal: bool) -> None:
+        """blocked - открыта своя панель, modal - свой диалог (клавиши и drop молчат)."""
+        if (blocked or modal, modal) != (self.overlay_blocked, self.overlay_modal):
+            self.overlay_blocked, self.overlay_modal = blocked or modal, modal
+            self.overlayChanged.emit()
+
+    @Slot(bool)
+    def settingsStateChanged(self, open_: bool) -> None:
+        if open_ != self.settings_open:
+            self.settings_open = open_
+            self.settingsOpenChanged.emit()
+
+    @Slot(bool)
+    def openSettings(self, open_: bool) -> None:
+        self.settingsRequested.emit(open_)
+
+    @Slot()
+    def escape(self) -> None:
+        self.escaped.emit()
+
+    @Slot(str)
+    def setHeader(self, text: str) -> None:
+        if text != self.state["header"]:
+            self.set_state(header=text)
+
+    @Slot(str)
+    def setCover(self, url: str) -> None:
+        """Картинка фона по URL (file:, data:, image:)."""
+        if url != self.state["cover"]:
+            self.set_state(cover=url)
+
+    @Slot(str)
+    def setStatus(self, color: str) -> None:
+        if color != self.state["status"]:
+            self.set_state(status=color)
 
     @Slot(str, "QVariant")
     def setView(self, key: str, value: Any) -> None:

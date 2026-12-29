@@ -9,7 +9,7 @@ FocusScope {
     property string title: ""
     property string message: ""
     property string okText: "OK"
-    property string cancelText: "Отмена"
+    property string cancelText: Theme.tr("Отмена")
     property bool danger: false
     signal accepted()
 

@@ -25,6 +25,23 @@ QtObject {
         }
         return true;
     }
+    // Слой на всё окно для панелей и диалогов приложения: parent: Theme.overlayLayer
+    property Item overlayLayer: null
+    // Замены и переводы строк оболочки (UniApp.set_strings).
+    property var strings: ({})
+    function tr(text) {
+        if (!text) return "";
+        var table = strings, found = table[text];
+        if (found !== undefined) return found;
+        var colon = text.indexOf(": ");          // «Сообщение: подробности»
+        if (colon > 0) {
+            var head = table[text.substring(0, colon)];
+            if (head !== undefined) return head + text.substring(colon);
+        }
+        return text;
+    }
+    // подсказка к строке «Вид окна», задаётся ключом "hint:<имя>"
+    function hint(name) { var found = strings["hint:" + name]; return found === undefined ? "" : found; }
     readonly property color background: "#0A0D14"
     readonly property color surface: "#121824"
     readonly property color surfaceRaised: "#192131"

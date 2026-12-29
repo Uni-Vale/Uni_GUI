@@ -70,9 +70,11 @@ struct App::Private : QObject {
     QList<QPair<QString, QObject*>> context;
     std::function<void(const QStringList&)> openCallback;
     QList<std::function<void(const QString&)>> stateCallbacks;
+    QList<std::function<void(const QString&, const QVariant&)>> viewCallbacks;
     QList<std::function<void(const QVariantMap&)>> readyCallbacks;
     QString lastState, blurMode = "in-app";
     QSize lockedSize;
+    bool claimed = false, forwarded = false;
     bool closeToTray = false, firstFrame = false, nativeFrame = false, quitting = false, startVisible = true;
     int pickCounter = 0, relaunch = 0;
 
@@ -385,7 +387,8 @@ App::App(int& argc, char** argv, AppOptions options) : d(std::make_unique<Privat
     QGuiApplication::setDesktopFileName(o.appId);      // app_id окна на Wayland
     gfx::applyToQt(d->graphics);
 
-    const QString folder = configDir(o.appId);
+    const QString folder = o.configDir.isEmpty() ? configDir(o.appId) : o.configDir;
+    QDir().mkpath(folder);
     d->settings = std::make_unique<Settings>(folder + "/settings.json");
     if (o.singleInstance) d->instance = std::make_unique<SingleInstance>(o.appId, folder);
 
@@ -396,9 +399,13 @@ App::App(int& argc, char** argv, AppOptions options) : d(std::make_unique<Privat
     for (auto it = defaults.begin(); it != defaults.end(); ++it)
         bridge->viewValues.insert(it.key(), d->settings->get("view", it.key(), it.value()));
     bridge->state = {{"header", ""}, {"status", ""}, {"cover", ""}, {"content", ""},
-                     {"hintIcon", "image"}, {"hintTitle", ""}, {"hintText", ""}};
+                     {"hintIcon", "image"}, {"hintTitle", ""}, {"hintText", ""},
+                     {"bleed", ""}, {"settings", ""}};
     Private* p = d.get();
-    bridge->onViewChanged = [p](const QString& key, const QVariant& value) { p->settings->set("view", key, value); };
+    bridge->onViewChanged = [p](const QString& key, const QVariant& value) {
+        p->settings->set("view", key, value);
+        for (const auto& callback : QList(p->viewCallbacks)) safeCall(callback, key, value);
+    };
     for (auto it = o.features.begin(); it != o.features.end(); ++it)
         bridge->featureSet.set(it.key(), it.value().toBool());
     bridge->featureSet.setListener([p](const QString& name) { p->featureChanged(name); });
@@ -566,13 +573,45 @@ void App::setValue(const QString& key, const QVariant& value) {
     }
 }
 
-void App::setContent(const QString& qmlFile, const QList<QPair<QString, QObject*>>& context) {
+void App::setContent(const QString& qmlFile, const QList<QPair<QString, QObject*>>& context, bool bleed) {
     if (!context.isEmpty() && d->window) throw std::runtime_error("context objects must be passed before run()");
     d->context += context;
     d->bridge->pageNode = nullptr;
     Q_EMIT d->bridge->pageChanged();
-    d->bridge->setState({{"content", toUrl(qmlFile).toString()}});
+    d->bridge->setState({{"content", toUrl(qmlFile).toString()}, {"bleed", bleed ? "1" : ""}});
 }
+
+void App::setSettingsContent(const QString& qmlFile, int width, const QList<QPair<QString, QObject*>>& context) {
+    if (!context.isEmpty() && d->window) throw std::runtime_error("context objects must be passed before run()");
+    d->context += context;
+    if (width > 0) d->bridge->info.insert("settingsWidth", width);
+    d->bridge->setState({{"settings", toUrl(qmlFile).toString()}});
+}
+
+QVariant App::view(const QString& key) const { return d->bridge->viewValues.value(key); }
+
+void App::setView(const QString& key, const QVariant& value) {
+    const QVariantMap defaults = viewDefaults();
+    if (!defaults.contains(key)) return;
+    // тип приводится к типу значения по умолчанию
+    QVariant typed = value;
+    if (!typed.convert(defaults.value(key).metaType()) || d->bridge->viewValues.value(key) == typed) return;
+    d->bridge->viewValues.insert(key, typed);
+    d->settings->set("view", key, typed);
+    Q_EMIT d->bridge->viewChanged();
+}
+
+void App::onView(std::function<void(const QString&, const QVariant&)> callback) {
+    d->viewCallbacks << std::move(callback);
+}
+
+void App::setStrings(const QVariantMap& strings) {
+    d->bridge->strings = strings;
+    Q_EMIT d->bridge->stringsChanged();
+}
+
+bool App::settingsOpen() const { return d->bridge->settingsOpen; }
+void App::openSettings(bool open) { d->bridge->openSettings(open); }
 
 void App::placeholder(const QString& title, const QString& text, const QString& icon) {
     d->bridge->setState({{"hintTitle", title}, {"hintText", text}, {"hintIcon", icon}});
@@ -694,15 +733,23 @@ PickHandle startPick(App& app, App::Private* d, const QString& mode, bool multip
 
 bool App::screenshot(const QString& path) { return d->window && d->window->grabWindow().save(path); }
 
-int App::run(bool visible) {
+bool App::claimInstance(const QStringList& args) {
+    if (!d->instance || d->claimed) return true;
+    if (d->instance->acquire()) return d->claimed = true;
+    d->forwarded = d->instance->send(args);
+    if (!d->forwarded) qCritical("Another instance holds the lock but does not answer");
+    return false;
+}
+
+int App::run(bool visible, const std::optional<QStringList>& arguments) {
     if (!visible && !d->tray) throw std::runtime_error("run(false) without tray() would leave no interface");
     d->startVisible = visible;
-    const QStringList args = launchArguments();
-    if (d->instance && !d->instance->acquire()) {
-        if (d->instance->send(args)) return 0;
-        qCritical("Another instance holds the lock but does not answer");
-        return 1;
+    QStringList args = arguments ? *arguments : launchArguments();
+    for (QString& arg : args) {
+        const QFileInfo info(arg);
+        if (!arg.isEmpty() && info.exists()) arg = info.absoluteFilePath();
     }
+    if (!claimInstance(args)) return d->forwarded ? 0 : 1;
     int code = 1;
     if (d->load()) {
         if (d->instance)

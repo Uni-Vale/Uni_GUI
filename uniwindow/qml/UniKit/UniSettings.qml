@@ -84,12 +84,12 @@ Rectangle {
                     Layout.fillWidth: true
                     sourceComponent: ({ "section": sectionRow, "switch": switchRow,
                                         "slider": sliderRow, "button": buttonRow })[modelData.kind]
-                    Component { id: sectionRow; Caption { text: entry.modelData.text } }
+                    Component { id: sectionRow; Caption { text: Theme.tr(entry.modelData.text) } }
                     Component {
                         id: switchRow
                         ToggleRow {
-                            text: entry.modelData.text
-                            hint: entry.modelData.hint
+                            text: Theme.tr(entry.modelData.text)
+                            hint: Theme.tr(entry.modelData.hint)
                             checked: entry.modelData.value
                             onToggled: entry.modelData.commit(!entry.modelData.value)
                         }
@@ -97,8 +97,8 @@ Rectangle {
                     Component {
                         id: sliderRow
                         ParamSlider {
-                            label: entry.modelData.text
-                            toolTip: entry.modelData.hint
+                            label: Theme.tr(entry.modelData.text)
+                            toolTip: Theme.tr(entry.modelData.hint)
                             from: entry.modelData.minimum
                             to: entry.modelData.maximum
                             stepSize: entry.modelData.step
@@ -107,11 +107,11 @@ Rectangle {
                             onCommitted: function (v) { entry.modelData.commit(v) }
                         }
                     }
-                    Component { id: buttonRow; PushButton { text: entry.modelData.text; onClicked: entry.modelData.commit(true) } }
+                    Component { id: buttonRow; PushButton { text: Theme.tr(entry.modelData.text); onClicked: entry.modelData.commit(true) } }
                 }
             }
 
-            Caption { text: "Вид окна" }
+            Caption { text: Theme.tr("Вид окна") }
             RowLayout {
                 Layout.fillWidth: true
                 Repeater {
@@ -124,31 +124,40 @@ Rectangle {
                     }
                 }
             }
-            ToggleRow { visible: !root.eco && !root.aerogel; text: "Прозрачность"; checked: root.view.glass; onToggled: uni.setView("glass", !root.view.glass) }
+            ToggleRow { visible: !root.eco && !root.aerogel; text: Theme.tr("Прозрачность"); hint: Theme.hint("glass"); checked: root.view.glass; onToggled: uni.setView("glass", !root.view.glass) }
             ParamSlider {
                 Layout.fillWidth: true
                 visible: !root.eco && (root.aerogel || root.view.glass)
-                label: "Плотность стекла"
+                label: Theme.tr("Плотность стекла")
+                toolTip: Theme.hint("glass_opacity")
                 from: 0.35; to: 0.95
                 displayScale: 100; suffix: "%"
                 backendValue: root.view.glass_opacity
                 onMoved: function (v) { uni.setView("glass_opacity", v) }
             }
-            ToggleRow { visible: !root.eco && !root.aerogel; text: "Размытие фона"; checked: root.view.blur; onToggled: uni.setView("blur", !root.view.blur) }
-            ToggleRow { visible: !root.eco; text: "Скруглённые углы"; checked: root.view.rounded; onToggled: uni.setView("rounded", !root.view.rounded) }
-            ToggleRow { visible: !root.eco; text: "Анимации"; checked: root.view.animations; onToggled: uni.setView("animations", !root.view.animations) }
-            ToggleRow { visible: !root.eco && root.view.animations; text: "Анимация закрытия"; checked: root.view.close_animation; onToggled: uni.setView("close_animation", !root.view.close_animation) }
+            ToggleRow { visible: !root.eco && !root.aerogel; text: Theme.tr("Размытие фона"); hint: Theme.hint("blur"); checked: root.view.blur; onToggled: uni.setView("blur", !root.view.blur) }
+            ToggleRow { visible: !root.eco; text: Theme.tr("Скруглённые углы"); hint: Theme.hint("rounded"); checked: root.view.rounded; onToggled: uni.setView("rounded", !root.view.rounded) }
+            ToggleRow { visible: !root.eco; text: Theme.tr("Анимации"); hint: Theme.hint("animations"); checked: root.view.animations; onToggled: uni.setView("animations", !root.view.animations) }
+            ToggleRow { visible: !root.eco && root.view.animations; text: Theme.tr("Анимация закрытия"); hint: Theme.hint("close_animation"); checked: root.view.close_animation; onToggled: uni.setView("close_animation", !root.view.close_animation) }
 
             Repeater {
                 model: root.aerogel ? uniAero : []
                 ParamSlider {
                     required property var modelData
                     Layout.fillWidth: true
-                    label: modelData.text
+                    label: Theme.tr(modelData.text)
+                    toolTip: Theme.hint(modelData.hint)
                     displayScale: 100; suffix: "%"
                     backendValue: root.view[modelData.hint]
                     onMoved: function (v) { modelData.commit(v) }
                 }
+            }
+
+            // свой блок настроек приложения (UniApp.set_settings_content)
+            Loader {
+                Layout.fillWidth: true
+                visible: source.toString().length > 0
+                source: uni.ui.settings
             }
         }
     }

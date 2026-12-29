@@ -12,6 +12,7 @@
 #include <QVariantMap>
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "features.h"
 #include "files.h"
@@ -66,6 +67,7 @@ struct AppOptions {
     bool singleInstance = false;
     QVariantMap features;                // {{"maximizable", false}}
     bool widgetAnimations = true;
+    QString configDir;                   // пусто - папка по appId
 };
 
 struct PickOptions {
@@ -122,7 +124,19 @@ public:
 
     // -- содержимое
     // Своя QML-страница (путь или qrc:/...). context - объекты, видимые из QML; только до run().
-    void setContent(const QString& qmlFile, const QList<QPair<QString, QObject*>>& context = {});
+    // bleed: без боковых и нижнего полей - у страницы своя разметка.
+    void setContent(const QString& qmlFile, const QList<QPair<QString, QObject*>>& context = {}, bool bleed = false);
+    // свой блок в панели настроек; width - ширина панели (0 - обычная).
+    void setSettingsContent(const QString& qmlFile, int width = 0,
+                            const QList<QPair<QString, QObject*>>& context = {});
+
+    // -- вид окна и строки оболочки
+    QVariant view(const QString& key) const;            // ui_style, glass, glass_opacity, aero_* ...
+    void setView(const QString& key, const QVariant& value);   // из кода; onView не вызывается
+    void onView(std::function<void(const QString&, const QVariant&)> callback);
+    void setStrings(const QVariantMap& strings);        // перевод и свои подписи
+    bool settingsOpen() const;
+    void openSettings(bool open = true);
     void placeholder(const QString& title, const QString& text = {}, const QString& icon = QStringLiteral("image"));
     void setHeader(const QString& text);
     void setStatus(const QString& color);
@@ -163,7 +177,12 @@ public:
     void cancelPicker();
 
     bool screenshot(const QString& path);
-    int run(bool visible = true);                        // visible=false - спрятанным, вместе с tray()
+    // singleInstance: занять место первого экземпляра до run(); false - args переданы
+    // уже работающей программе.
+    bool claimInstance(const QStringList& args);
+    // visible=false - спрятанным, вместе с tray(). arguments - пути для onOpen
+    // (по умолчанию вся командная строка).
+    int run(bool visible = true, const std::optional<QStringList>& arguments = std::nullopt);
 
     struct Private;
 

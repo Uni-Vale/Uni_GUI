@@ -42,7 +42,7 @@ Item {
     property int formatIndex: 0
     property string writeError: ""
     property bool overwriteArmed: false
-    property string confirmText: ("Открыть")
+    property string confirmText: Theme.tr("Открыть")
 
     // paths: list of local paths, ext: chosen format extension ("" if none)
     signal accepted(int ident, var paths, string label)
@@ -54,14 +54,14 @@ Item {
     function show(opts) {
         requestId = opts.id;
         mode = opts.mode || "files";
-        heading = opts.title || "";
+        heading = Theme.tr(opts.title || "");
         multiple = opts.multiple === true;
         filters = mode === "save" ? [] : (opts.filters || []);
         filterIndex = 0;
         formats = mode === "save" ? (opts.filters || []).filter(function (f) { return f.ext.length > 0; }) : [];
         formatIndex = 0;
         fileName = opts.name || "";
-        confirmText = opts.confirm || (saveMode ? ("Сохранить") : (folderMode ? ("Выбрать эту папку") : ("Открыть")));
+        confirmText = Theme.tr(opts.confirm) || (saveMode ? Theme.tr("Сохранить") : (folderMode ? Theme.tr("Выбрать эту папку") : Theme.tr("Открыть")));
         places = fs.places();
         selected = ({});
         selectedCount = 0;
@@ -87,7 +87,7 @@ Item {
         var res = fs.listing(path, activeFilter ? activeFilter.exts : [], folderMode, sortKey, descending);
         currentPath = res.path;
         entries = res.entries;
-        errorText = res.error;
+        errorText = Theme.tr(res.error);
         truncated = res.truncated;
         selected = ({});
         selectedCount = 0;
@@ -112,9 +112,9 @@ Item {
     }
 
     function formatSize(bytes) {
-        if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + (" МБ");
-        if (bytes >= 1024) return Math.round(bytes / 1024) + (" КБ");
-        return bytes + (" Б");
+        if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + Theme.tr(" МБ");
+        if (bytes >= 1024) return Math.round(bytes / 1024) + Theme.tr(" КБ");
+        return bytes + Theme.tr(" Б");
     }
 
     function applyExtension() {
@@ -165,6 +165,10 @@ Item {
     readonly property bool canConfirm: saveMode
         ? (fileName.trim().length > 0 && writeError.length === 0 && errorText.length === 0)
         : (folderMode ? (currentPath.length > 0 && errorText.length === 0) : selectedCount > 0)
+
+    function placeName(name) {
+        return name.indexOf("Диск ") === 0 ? Theme.tr("Диск") + name.substring(4) : Theme.tr(name);
+    }
 
     function confirm() {
         if (!canConfirm) return;
@@ -238,7 +242,7 @@ Item {
                 }
                 MiniButton {
                     icon: "close"
-                    toolTip: ("Закрыть (Esc)")
+                    toolTip: Theme.tr("Закрыть (Esc)")
                     hintBelow: true
                     hintAlign: "right"
                     onClicked: root.close("close_button")
@@ -251,7 +255,7 @@ Item {
                 spacing: 8
                 MiniButton {
                     icon: "chevronUp"
-                    toolTip: ("На уровень выше (Backspace)")
+                    toolTip: Theme.tr("На уровень выше (Backspace)")
                     hintBelow: true
                     enabled: fs.parentOf(root.currentPath).length > 0
                     onClicked: root.goUp()
@@ -306,7 +310,7 @@ Item {
                         required property var modelData
                         visible: !(root.folderMode && modelData[0] === "size")
                         on: root.sortKey === modelData[0]
-                        text: modelData[1] + (on ? (root.descending ? " ↓" : " ↑") : "")
+                        text: Theme.tr(modelData[1]) + (on ? (root.descending ? " ↓" : " ↑") : "")
                         onClicked: {
                             root.descending = on ? !root.descending : false;
                             root.sortKey = modelData[0];
@@ -320,7 +324,7 @@ Item {
                     Chip {
                         required property var modelData
                         required property int index
-                        text: modelData.label
+                        text: Theme.tr(modelData.label)
                         on: root.filterIndex === index
                         onClicked: { root.filterIndex = index; root.previewUrl = ""; root.previewName = ""; root.navigate(root.currentPath); }
                     }
@@ -369,7 +373,7 @@ Item {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - 36
-                                    text: modelData.name
+                                    text: root.placeName(modelData.name)
                                     color: here ? Theme.accentSoft : Theme.textPrimary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
@@ -494,7 +498,7 @@ Item {
                         wrapMode: Text.WordWrap
                         visible: root.errorText.length > 0 || (root.entries.length === 0)
                         text: root.errorText.length > 0 ? root.errorText
-                              : (root.folderMode ? ("Вложенных папок нет") : ("Здесь нет подходящих файлов"))
+                              : (root.folderMode ? Theme.tr("Вложенных папок нет") : Theme.tr("Здесь нет подходящих файлов"))
                         color: root.errorText.length > 0 ? Theme.danger : Theme.textMuted
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -528,7 +532,7 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 visible: root.previewUrl.length === 0
-                                text: ("Выберите картинку\nдля предпросмотра")
+                                text: Theme.tr("Выберите картинку\nдля предпросмотра")
                                 horizontalAlignment: Text.AlignHCenter
                                 color: Theme.textMuted
                                 font.family: Theme.fontFamily
@@ -595,7 +599,7 @@ Item {
                         Text {
                             id: fmtText
                             anchors.centerIn: parent
-                            text: modelData.label
+                            text: Theme.tr(modelData.label)
                             color: on ? Theme.accentSoft : Theme.textSecondary
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -625,9 +629,9 @@ Item {
                     maximumLineCount: 2
                     elide: Text.ElideRight
                     text: root.writeError.length > 0 ? root.writeError
-                          : root.overwriteArmed ? ("Файл уже существует. Нажмите ещё раз, чтобы заменить.")
-                          : root.truncated ? ("Показаны первые элементы папки")
-                          : (root.mode === "files" && root.selectedCount > 0) ? ("Выбрано файлов: ") + root.selectedCount
+                          : root.overwriteArmed ? Theme.tr("Файл уже существует. Нажмите ещё раз, чтобы заменить.")
+                          : root.truncated ? Theme.tr("Показаны первые элементы папки")
+                          : (root.mode === "files" && root.selectedCount > 0) ? Theme.tr("Выбрано файлов: ") + root.selectedCount
                           : ""
                     color: root.writeError.length > 0 ? Theme.danger
                            : root.overwriteArmed ? Theme.accent : Theme.textMuted
@@ -642,7 +646,7 @@ Item {
                     Behavior on color { ColorAnimation { duration: Theme.animations ? 110 : 0 } }
                     Text {
                         anchors.centerIn: parent
-                        text: ("Отмена")
+                        text: Theme.tr("Отмена")
                         color: Theme.textPrimary
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -665,7 +669,7 @@ Item {
                     Text {
                         id: okText
                         anchors.centerIn: parent
-                        text: root.overwriteArmed ? ("Заменить") : root.confirmText
+                        text: root.overwriteArmed ? Theme.tr("Заменить") : root.confirmText
                         color: "#1A1208"
                         font.family: Theme.fontFamily
                         font.pixelSize: 13

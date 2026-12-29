@@ -399,3 +399,17 @@ UI methods and widget updates must be performed on the GUI thread. To schedule w
 ### License
 
 This project is licensed under the **MIT License**. See [`LICENSE`](LICENSE).
+
+## Свой интерфейс внутри оболочки
+
+| Python / C++ | Назначение |
+|---|---|
+| `set_content(qml, bleed=True)` / `setContent(qml, context, true)` | страница без боковых и нижнего полей |
+| `parent: Theme.overlayLayer` (QML) | панели и диалоги на всё окно |
+| `uni.overlayState(blocked, modal)` (QML) | сообщить оболочке, что открыта своя панель или диалог |
+| `uni.setHeader / setStatus / setCover`, сигнал `uni.escaped` (QML) | заголовок, индикатор, фон, Esc |
+| `set_settings_content(qml, width=…)` / `setSettingsContent` | свой блок в панели настроек |
+| `set_strings({...})` / `setStrings` | перевод и свои подписи; `hint:<ключ>` — подсказки |
+| `view`, `set_view`, `on_view` / `view`, `setView`, `onView` | «Вид окна» из кода, синхронизация со своим хранилищем |
+| `claim_instance(args)` / `claimInstance` | проверка второго экземпляра до `run()` |
+| `run(args=[...], relaunch=[...])` | программе со своими ключами командной строки |

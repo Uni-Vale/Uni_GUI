@@ -13,7 +13,8 @@ from .features import WindowFeatures
 from .graphics import apply_to_qt, configure_graphics
 from .bridge import safe_call
 from .instance import SingleInstance
-from .settings import Settings, config_dir
+from .settings import Settings, same_kind
+from .settings import config_dir as default_config_dir
 
 log = logging.getLogger(__name__)
 
@@ -40,7 +41,8 @@ class UniApp:
     def __init__(self, title: str, *, app_id: str = "", subtitle: str = "", icon: str = "image",
                  size: tuple[int, int] = (1000, 680), min_size: tuple[int, int] = (640, 420),
                  gfx: str = "auto", single_instance: bool = False,
-                 features: dict[str, bool] | None = None, widget_animations: bool = True) -> None:
+                 features: dict[str, bool] | None = None, widget_animations: bool = True,
+                 config_dir: str | Path | None = None) -> None:
         self.features = WindowFeatures(**(features or {}))
         self.title = title
         self.app_id = app_id or "-".join(title.lower().split()) or "uniwindow"
@@ -66,15 +68,19 @@ class UniApp:
         self._poster = _Poster()
         self._poster.posted.connect(lambda fn: fn(), Qt.ConnectionType.QueuedConnection)
 
-        folder = config_dir(self.app_id)
+        # где лежат settings.json окна и файл блокировки; по умолчанию - папка по app_id
+        folder = Path(config_dir) if config_dir else default_config_dir(self.app_id)
+        folder.mkdir(parents=True, exist_ok=True)
         self.settings = Settings(folder / "settings.json")
         self._instance = SingleInstance(self.app_id, folder) if single_instance else None
         self._open_callback: Callable[[list[str]], None] | None = None
+        self._claimed = self._forwarded = False
 
         from .bridge import Bridge
         view = {k: self.settings.get("view", k, v) for k, v in _VIEW_DEFAULTS.items()}
         self._bridge = Bridge({"title": title, "subtitle": subtitle, "icon": icon}, view)
-        self._bridge.on_view_changed = lambda k, v: self.settings.set("view", k, v)
+        self._view_callbacks: list[Callable[[str, Any], None]] = []
+        self._bridge.on_view_changed = self._view_changed
         self._bridge.feature_set = self.features
         self._bridge.widget_animations = bool(widget_animations)
         self._bridge.picker_done = self._finish_pick
@@ -188,6 +194,45 @@ class UniApp:
         QTimer.singleShot(0, self.hide_window)
         return True
 
+    # -- вид окна и строки оболочки --------------------------------------------
+    def _view_changed(self, key: str, value: Any) -> None:
+        self.settings.set("view", key, value)
+        for callback in list(self._view_callbacks):
+            safe_call(callback, key, value)
+
+    def view(self, key: str) -> Any:
+        """Настройка «Вид окна»: ui_style, glass, glass_opacity, blur, rounded, animations,
+        close_animation, aero_*."""
+        return self._bridge.view_values[key]
+
+    def set_view(self, key: str, value: Any) -> None:
+        """Изменить вид из кода (например, из своего хранилища). on_view не вызывается."""
+        default = _VIEW_DEFAULTS[key]
+        if not same_kind(value, default) or self._bridge.view_values[key] == value:
+            return
+        self._bridge.view_values[key] = value
+        self.settings.set("view", key, value)
+        self._bridge.viewChanged.emit()
+
+    def on_view(self, callback: Callable[[str, Any], None]) -> None:
+        """Пользователь изменил вид окна в панели настроек: callback(key, value)."""
+        self._view_callbacks.append(callback)
+
+    def set_strings(self, strings: dict[str, str]) -> None:
+        """Замены строк оболочки (перевод или свои подписи): {"Закрыть": "Close"}.
+
+        Ключи "hint:<настройка вида>" и "hint:drop" добавляют подсказки.
+        """
+        self._bridge.string_table = dict(strings)
+        self._bridge.stringsChanged.emit()
+
+    @property
+    def settings_open(self) -> bool:
+        return self._bridge.settings_open
+
+    def open_settings(self, open_: bool = True) -> None:
+        self._bridge.openSettings(open_)
+
     # -- кнопки ---------------------------------------------------------------
     def _action(self, zone: list, icon: str, tooltip: str, callback: Callable | None, name: str):
         from .bridge import Action
@@ -262,19 +307,33 @@ class UniApp:
         self.settings.set("user", key, value)
 
     # -- содержимое ------------------------------------------------------------
-    def set_content(self, qml_file: str | Path, **context: Any) -> None:
+    def set_content(self, qml_file: str | Path, *, bleed: bool = False, **context: Any) -> None:
         """Своя QML-страница между панелями; context - объекты, видимые из QML.
 
-        Новые context-объекты добавляются только до run().
+        bleed=True - страница без боковых и нижнего полей: у неё своя разметка
+        и, при желании, своя нижняя панель. Новые context-объекты добавляются только до run().
         """
-        from PySide6.QtCore import QUrl
+        self._add_context(context)
+        self._bridge.page_node = None
+        self._bridge.pageChanged.emit()
+        self._bridge.set_state(content=self._qml_url(qml_file), bleed="1" if bleed else "")
+
+    def set_settings_content(self, qml_file: str | Path, *, width: int = 0, **context: Any) -> None:
+        """Свой блок внутри панели настроек, под «Видом окна»; width - ширина панели."""
+        self._add_context(context)
+        if width:
+            self._bridge.set_info("settingsWidth", int(width))
+        self._bridge.set_state(settings=self._qml_url(qml_file))
+
+    def _add_context(self, context: dict[str, Any]) -> None:
         if context and self._window is not None:
             raise RuntimeError("context objects must be passed before run()")
         self._context.update(context)
-        url = QUrl.fromLocalFile(str(Path(qml_file).resolve())).toString()
-        self._bridge.page_node = None
-        self._bridge.pageChanged.emit()
-        self._bridge.set_state(content=url)
+
+    @staticmethod
+    def _qml_url(qml_file: str | Path) -> str:
+        from PySide6.QtCore import QUrl
+        return QUrl.fromLocalFile(str(Path(qml_file).resolve())).toString()
 
     def placeholder(self, title: str, text: str = "", icon: str = "image") -> None:
         """Заставка в центре окна, пока нет своей страницы."""
@@ -515,17 +574,37 @@ class UniApp:
         return bool(self._window and self._window.grabWindow().save(str(path)))
 
     # -- запуск --------------------------------------------------------------------
-    def run(self, *, visible: bool = True) -> int:
-        """visible=False - запуститься спрятанным (имеет смысл вместе с tray())."""
+    def claim_instance(self, args: list[str]) -> bool:
+        """single_instance: занять место первого экземпляра ещё до run().
+
+        False - уже работает другой: args переданы ему и программе пора выйти.
+        Вызывать, если до окна нужно поднять что-то тяжёлое (сеть, устройства).
+        """
+        if self._instance is None or self._claimed:
+            return True
+        if self._instance.acquire():
+            self._claimed = True
+            return True
+        self._forwarded = self._instance.send(args)
+        if not self._forwarded:
+            log.error("Another instance holds the lock but does not answer")
+        return False
+
+    def run(self, *, visible: bool = True, args: list[str] | None = None,
+            relaunch: list[str] | None = None) -> int:
+        """visible=False - запуститься спрятанным (имеет смысл вместе с tray()).
+
+        args - пути для on_open (по умолчанию все аргументы командной строки); программе
+        со своими ключами передавать только пути. relaunch - команда перезапуска
+        после отказа рендера (по умолчанию [sys.executable, *sys.argv]).
+        """
         if not visible and self._tray is None:
             raise RuntimeError("run(visible=False) без tray() оставил бы программу без интерфейса")
         self._start_visible = visible
-        args = [str(Path(a).resolve()) if os.path.exists(a) else a for a in sys.argv[1:]]
-        if self._instance and not self._instance.acquire():
-            if not self._instance.send(args):
-                log.error("Another instance holds the lock but does not answer")
-                return 1
-            return 0
+        args = [str(Path(a).resolve()) if os.path.exists(a) else a
+                for a in (sys.argv[1:] if args is None else args)]
+        if not self.claim_instance(args):
+            return 0 if self._forwarded else 1
         try:
             self._load()
             if self._instance:
@@ -546,7 +625,7 @@ class UniApp:
                 self._instance.release()
         if self._relaunch:
             env = dict(os.environ, UNIWINDOW_GFX_ATTEMPT=str(self._relaunch))
-            subprocess.Popen([sys.executable, *sys.argv], env=env)
+            subprocess.Popen(relaunch or [sys.executable, *sys.argv], env=env)
         return code
 
     def _receive(self, args: list[str]) -> None:

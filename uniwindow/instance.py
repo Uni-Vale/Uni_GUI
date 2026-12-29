@@ -4,6 +4,7 @@ from __future__ import annotations
 import getpass
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -23,6 +24,12 @@ class SingleInstance:
         return self.lock.tryLock(0)
 
     def send(self, args: list[str]) -> bool:
+        if os.name == "nt":          # разрешить первому экземпляру выйти на передний план
+            try:
+                import ctypes
+                ctypes.WinDLL("user32").AllowSetForegroundWindow(-1)
+            except OSError:
+                pass
         for _ in range(15):          # первый экземпляр может ещё запускаться
             socket = QLocalSocket()
             socket.connectToServer(self.name)

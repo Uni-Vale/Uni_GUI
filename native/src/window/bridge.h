@@ -51,6 +51,10 @@ private:
 class Bridge : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap info MEMBER info CONSTANT)
+    Q_PROPERTY(QVariantMap strings MEMBER strings NOTIFY stringsChanged)
+    Q_PROPERTY(bool overlayBlocked MEMBER overlayBlocked NOTIFY overlayChanged)
+    Q_PROPERTY(bool overlayModal MEMBER overlayModal NOTIFY overlayChanged)
+    Q_PROPERTY(bool settingsOpen MEMBER settingsOpen NOTIFY settingsOpenChanged)
     Q_PROPERTY(QVariantMap view READ view NOTIFY viewChanged)
     Q_PROPERTY(QVariantMap ui READ ui NOTIFY stateChanged)
     Q_PROPERTY(QVariantList topActions READ topActions NOTIFY itemsChanged)
@@ -69,7 +73,8 @@ class Bridge : public QObject {
 public:
     using QObject::QObject;
 
-    QVariantMap info, viewValues, state, dialogInfo;
+    QVariantMap info, viewValues, state, dialogInfo, strings;
+    bool overlayBlocked = false, overlayModal = false, settingsOpen = false;
     QList<Action*> top, left, center, right;
     QList<Item*> items;
     QList<QPair<QString, std::function<void()>>> shortcutCallbacks;
@@ -121,8 +126,21 @@ public Q_SLOTS:
     void toggleFullScreen();
     void startMove();
     void startResize(int edges);
+    // своя страница и слой приложения
+    void overlayState(bool blocked, bool modal);   // blocked - своя панель, modal - свой диалог
+    void settingsStateChanged(bool open);
+    void openSettings(bool open) { Q_EMIT settingsRequested(open); }
+    void escape() { Q_EMIT escaped(); }
+    void setHeader(const QString& text) { setStateValue("header", text); }
+    void setStatus(const QString& color) { setStateValue("status", color); }
+    void setCover(const QString& url) { setStateValue("cover", url); }
 
 Q_SIGNALS:
+    void stringsChanged();
+    void overlayChanged();
+    void settingsOpenChanged();
+    void settingsRequested(bool open);
+    void escaped();
     void viewChanged();
     void itemsChanged();
     void stateChanged();
@@ -138,6 +156,9 @@ Q_SIGNALS:
     void dialogRequested();
 
 private:
+    void setStateValue(const QString& key, const QString& value) {
+        if (state.value(key).toString() != value) setState({{key, value}});
+    }
     template <class T> static QVariantList objects(const QList<T*>& list) {
         QVariantList out;
         for (T* item : list) out << QVariant::fromValue(static_cast<QObject*>(item));

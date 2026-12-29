@@ -33,7 +33,7 @@ add_library(uniwindow::tray ALIAS uniwindow_tray)
 target_include_directories(uniwindow_tray PUBLIC include)
 target_link_libraries(uniwindow_tray PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 if(WIN32)
-  target_link_libraries(uniwindow_tray PRIVATE shell32)
+  target_link_libraries(uniwindow_tray PRIVATE shell32 user32)
 endif()
 
 # ---- окно и виджеты ----------------------------------------------------------

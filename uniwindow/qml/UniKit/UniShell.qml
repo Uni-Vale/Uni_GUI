@@ -27,10 +27,12 @@ Window {
     readonly property int cornerRadius: view.rounded && !eco && !edgeToEdge ? 24 : 0
     readonly property bool hasBottom: uni.leftActions.length + uni.centerActions.length + uni.rightActions.length > 0
     property bool settingsOpen: false
-    readonly property bool modal: confirmDialog.open || widgetDialog.open || (picker.item !== null && picker.item.open)
+    // своя страница «в край»: без боковых полей, заголовок всегда на месте
+    readonly property bool bleed: ui.bleed === "1"
+    readonly property bool modal: uni.overlayModal || confirmDialog.open || widgetDialog.open || (picker.item !== null && picker.item.open)
     readonly property var features: uni.features
     property bool chromeAwake: true
-    readonly property bool chromeShown: !fullScreen || chromeAwake || settingsOpen || modal
+    readonly property bool chromeShown: !fullScreen || bleed || chromeAwake || settingsOpen || modal
 
     property real aeroMix: aerogel ? 1 : 0
     Behavior on aeroMix { NumberAnimation { duration: win.animations ? 420 : 0; easing.type: Easing.InOutCubic } }
@@ -39,9 +41,10 @@ Window {
     Binding { target: Theme; property: "widgetAnimations"; value: win.animations && uni.widgetAnimations }
     Binding { target: Theme; property: "aeroMix"; value: win.aeroMix }
     Binding { target: Theme; property: "radiusWindow"; value: win.cornerRadius }
-    Binding { target: Theme; property: "baseBlocked"; value: win.modal || win.settingsOpen }
+    Binding { target: Theme; property: "baseBlocked"; value: win.modal || win.settingsOpen || uni.overlayBlocked }
+    Binding { target: Theme; property: "strings"; value: uni.strings }
     onActiveChanged: Theme.hintEpoch++
-    onSettingsOpenChanged: Theme.hintEpoch++
+    onSettingsOpenChanged: { Theme.hintEpoch++; uni.settingsStateChanged(settingsOpen); }
 
     function wake() { chromeAwake = true; if (fullScreen) sleepTimer.restart(); }
     onFullScreenChanged: wake()
@@ -189,10 +192,10 @@ Window {
         // ---- содержимое ----------------------------------------------------
         Item {
             anchors.fill: parent
-            anchors.leftMargin: win.fullScreen ? 0 : 16
-            anchors.rightMargin: win.fullScreen ? 0 : 16
-            anchors.topMargin: win.fullScreen ? 0 : topBar.height
-            anchors.bottomMargin: win.fullScreen ? 0 : (win.hasBottom ? bottomBar.height : 16)
+            anchors.leftMargin: win.fullScreen || win.bleed ? 0 : 16
+            anchors.rightMargin: win.fullScreen || win.bleed ? 0 : 16
+            anchors.topMargin: win.fullScreen && !win.bleed ? 0 : topBar.height
+            anchors.bottomMargin: win.fullScreen ? 0 : (win.hasBottom ? bottomBar.height : (win.bleed ? 0 : 16))
 
             Loader { anchors.fill: parent; source: win.ui.content }
 
@@ -290,10 +293,10 @@ Window {
                 spacing: 4
                 UniActions { actions: uni.topActions; hintBelow: true }
                 Item { width: 6; height: 1 }
-                MiniButton { visible: win.features.settings_button; icon: "settings"; toolTip: "Настройки"; hintBelow: true; hintAlign: "right"; active: win.settingsOpen; onClicked: win.settingsOpen = !win.settingsOpen }
-                MiniButton { visible: win.features.minimizable; icon: "minimize"; toolTip: "Свернуть"; hintBelow: true; hintAlign: "right"; onClicked: uni.minimizeWindow() }
-                MiniButton { visible: win.features.can_maximize; icon: "maximize"; toolTip: "Развернуть"; hintBelow: true; hintAlign: "right"; onClicked: uni.toggleMaximize() }
-                MiniButton { visible: win.features.closable; icon: "close"; collapseOnClick: true; toolTip: "Закрыть"; hintBelow: true; hintAlign: "right"; onClicked: uni.closeWindow() }
+                MiniButton { visible: win.features.settings_button; icon: "settings"; toolTip: Theme.tr("Настройки"); hintBelow: true; hintAlign: "right"; active: win.settingsOpen; onClicked: win.settingsOpen = !win.settingsOpen }
+                MiniButton { visible: win.features.minimizable; icon: "minimize"; toolTip: Theme.tr("Свернуть"); hintBelow: true; hintAlign: "right"; onClicked: uni.minimizeWindow() }
+                MiniButton { visible: win.features.can_maximize; icon: "maximize"; toolTip: Theme.tr("Развернуть"); hintBelow: true; hintAlign: "right"; onClicked: uni.toggleMaximize() }
+                MiniButton { visible: win.features.closable; icon: "close"; collapseOnClick: true; toolTip: Theme.tr("Закрыть"); hintBelow: true; hintAlign: "right"; onClicked: uni.closeWindow() }
             }
         }
 
@@ -311,6 +314,13 @@ Window {
             UniActions { anchors.centerIn: parent; actions: uni.centerActions }
             UniActions { anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
                          actions: uni.rightActions; hintAlign: "right" }
+        }
+
+        // ---- слой приложения поверх всего окна (Theme.overlayLayer) ---------
+        Item {
+            z: uni.overlayModal ? 350 : 50          // свой модальный диалог - выше настроек
+            anchors.fill: parent
+            Component.onCompleted: Theme.overlayLayer = this
         }
 
         // ---- уведомление ---------------------------------------------------
@@ -353,6 +363,7 @@ Window {
             anchors.right: parent.right
             anchors.margins: 12
             anchors.topMargin: 58
+            width: Math.min(uni.info.settingsWidth || 360, win.width - 24)
             MouseArea { anchors.fill: parent; z: -1; onWheel: function (w) {} }
         }
 
@@ -374,8 +385,14 @@ Window {
             radius: win.cornerRadius
             border.width: 2
             border.color: "#80FFB45E"
-            Text { anchors.centerIn: parent; text: "Отпустите, чтобы открыть"; color: Theme.textPrimary
-                   font.family: Theme.fontFamily; font.pixelSize: 22; font.weight: Font.DemiBold }
+            Column {
+                anchors.centerIn: parent
+                spacing: 12
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Theme.tr("Отпустите, чтобы открыть")
+                       color: Theme.textPrimary; font.family: Theme.fontFamily; font.pixelSize: 22; font.weight: Font.DemiBold }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; visible: text.length > 0; text: Theme.hint("drop")
+                       color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11 }
+            }
         }
 
         // диалог выбора файлов создаётся на время запроса и уничтожается после закрытия
@@ -437,13 +454,16 @@ Window {
         sequence: "Escape"
         enabled: !win.modal
         onActivated: {
-            if (win.settingsOpen) win.settingsOpen = false;
-            else if (win.fullScreen) uni.toggleFullScreen();
+            if (win.settingsOpen) { win.settingsOpen = false; return; }
+            var covered = uni.overlayBlocked;
+            uni.escape();                              // своя панель приложения
+            if (!covered && win.fullScreen) uni.toggleFullScreen();
         }
     }
 
     Connections {
         target: uni
+        function onSettingsRequested(open) { win.settingsOpen = open && win.features.settings_button; }
         function onToast(message, isError) { toast.message = message; toast.isError = isError; toast.opacity = 1; toastTimer.restart(); }
         function onPickRequested(options) { win.settingsOpen = false; picker.active = true; picker.item.show(options); }
         function onPickCancel(reason) { if (picker.item) picker.item.close(reason); }

@@ -54,6 +54,20 @@ void Bridge::setView(const QString& key, const QVariant& value) {
     safeCall(onViewChanged, key, value);
 }
 
+void Bridge::overlayState(bool blocked, bool modal) {
+    blocked = blocked || modal;
+    if (blocked == overlayBlocked && modal == overlayModal) return;
+    overlayBlocked = blocked;
+    overlayModal = modal;
+    Q_EMIT overlayChanged();
+}
+
+void Bridge::settingsStateChanged(bool open) {
+    if (open == settingsOpen) return;
+    settingsOpen = open;
+    Q_EMIT settingsOpenChanged();
+}
+
 void Bridge::triggerShortcut(int index) {
     if (index >= 0 && index < shortcutCallbacks.size()) safeCall(shortcutCallbacks.at(index).second);
 }
