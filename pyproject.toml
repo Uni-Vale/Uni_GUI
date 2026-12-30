@@ -12,4 +12,4 @@ dependencies = ["PySide6>=6.11.1"]
 include = ["uniwindow*"]
 
 [tool.setuptools.package-data]
-uniwindow = ["qml/UniKit/*.qml", "qml/UniKit/qmldir", "qml/UniKit/widgets/*.qml"]
+uniwindow = ["qml/UniKit/*.qml", "qml/UniKit/qmldir", "qml/UniKit/*.qsb", "qml/UniKit/*.frag", "qml/UniKit/widgets/*.qml"]

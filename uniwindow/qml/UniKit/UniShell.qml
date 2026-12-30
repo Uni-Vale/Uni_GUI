@@ -24,7 +24,12 @@ Window {
     readonly property real surfaceAlpha: glassOn ? view.glass_opacity : 1.0
     readonly property bool fullScreen: visibility === Window.FullScreen
     readonly property bool edgeToEdge: fullScreen || visibility === Window.Maximized
-    readonly property int cornerRadius: view.rounded && !eco && !edgeToEdge ? 24 : 0
+    // скругление меняется плавно: от острых углов к скруглённым и обратно
+    property real cornerRadius: view.rounded && !eco && !edgeToEdge ? 24 : 0
+    Behavior on cornerRadius {
+        enabled: win.animations && !win.crossfading && !win.edgeToEdge
+        NumberAnimation { duration: 320; easing.type: Easing.InOutCubic }
+    }
     readonly property bool hasBottom: uni.leftActions.length + uni.centerActions.length + uni.rightActions.length > 0
     property bool settingsOpen: false
     // своя страница «в край»: без боковых полей, заголовок всегда на месте
@@ -35,7 +40,8 @@ Window {
     readonly property bool chromeShown: !fullScreen || bleed || chromeAwake || settingsOpen || modal
 
     property real aeroMix: aerogel ? 1 : 0
-    Behavior on aeroMix { NumberAnimation { duration: win.animations ? 420 : 0; easing.type: Easing.InOutCubic } }
+    // при смене стиля переход целиком делает crossfade, свои анимации фона ему мешают
+    Behavior on aeroMix { NumberAnimation { duration: win.animations && !win.crossfading ? 420 : 0; easing.type: Easing.InOutCubic } }
 
     Binding { target: Theme; property: "animations"; value: win.animations }
     Binding { target: Theme; property: "widgetAnimations"; value: win.animations && uni.widgetAnimations }
@@ -415,30 +421,44 @@ Window {
         UniConfirm { id: confirmDialog; anchors.fill: parent; z: 420; onAccepted: uni.confirmAccepted() }
     }
 
-    // ---- смена стиля: снимок прежнего вида растворяется поверх нового ----------
-    Image {
-        id: snapshot
-        property var grab: null
+    // ---- смена стиля: кадр прежнего вида плавно смешивается с живым новым -----
+    property bool crossfading: false
+    property var crossfadeGrab: null             // держит снимок прежнего вида живым
+    Image { id: fadeFrom; anchors.fill: parent; visible: false }
+    ShaderEffectSource {
+        id: fadeTo
+        anchors.fill: parent
+        visible: false
+        sourceItem: win.crossfading ? surface : null
+        hideSource: win.crossfading              // на экране только смесь двух кадров
+    }
+    ShaderEffect {
+        id: fadeEffect
+        property var fromImage: fadeFrom
+        property var toImage: fadeTo
+        property real progress: 0
         anchors.fill: parent
         z: 900
-        visible: opacity > 0
-        opacity: 0
-        SequentialAnimation {
-            id: snapshotFade
-            PauseAnimation { duration: 90 }          // новые значения успевают примениться
-            NumberAnimation { target: snapshot; property: "opacity"; to: 0; duration: 380; easing.type: Easing.InOutQuad }
-            ScriptAction { script: { snapshot.source = ""; snapshot.grab = null; } }
-        }
+        visible: win.crossfading
+        fragmentShader: Qt.resolvedUrl("crossfade.frag.qsb")
+    }
+    SequentialAnimation {
+        id: crossfadeRun
+        PauseAnimation { duration: 90 }          // новые значения успевают примениться
+        NumberAnimation { target: fadeEffect; property: "progress"; from: 0; to: 1; duration: 380; easing.type: Easing.InOutQuad }
+        ScriptAction { script: { win.crossfading = false; fadeFrom.source = ""; win.crossfadeGrab = null; } }
     }
     function crossfade(action, animate) {
-        if (!animate || !win.visible || snapshotFade.running) { action(); return; }
+        // программный рендер шейдеры не рисует - там смена мгновенная
+        if (!animate || !win.visible || crossfading || uniSoftware) { action(); return; }
         var ratio = Screen.devicePixelRatio;
         var started = surface.grabToImage(function (result) {
-            snapshot.grab = result;                  // держит картинку живой
-            snapshot.source = result.url;
-            snapshot.opacity = 1;
+            win.crossfadeGrab = result;
+            fadeFrom.source = result.url;
+            fadeEffect.progress = 0;
+            win.crossfading = true;
             action();
-            snapshotFade.restart();
+            crossfadeRun.restart();
         }, Qt.size(Math.round(surface.width * ratio), Math.round(surface.height * ratio)));
         if (!started) action();
     }

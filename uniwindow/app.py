@@ -695,8 +695,9 @@ class UniApp:
         timer.setInterval(60)
         timer.timeout.connect(self._apply_mask)
         for signal in (window.widthChanged, window.heightChanged, window.windowStateChanged):
-            signal.connect(lambda *_: timer.start())
-        self._bridge.viewChanged.connect(timer.start)
+            signal.connect(lambda *_: timer.start(60))
+        # маску включаем после того, как углы доедут: иначе она обрежет их сразу
+        self._bridge.viewChanged.connect(lambda *_: timer.start(420 if window.mask().isEmpty() else 60))
 
         if self._start_visible:
             window.showMaximized() if maximized else window.show()

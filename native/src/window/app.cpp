@@ -342,11 +342,14 @@ struct App::Private : QObject {
         maskTimer->setSingleShot(true);
         maskTimer->setInterval(60);
         connect(maskTimer, &QTimer::timeout, this, [this] { applyMask(); });
-        const auto restart = [this] { if (maskTimer && window) maskTimer->start(); };
+        const auto restart = [this] { if (maskTimer && window) maskTimer->start(60); };
         connect(window, &QWindow::widthChanged, maskTimer, restart);
         connect(window, &QWindow::heightChanged, maskTimer, restart);
         connect(window, &QWindow::windowStateChanged, maskTimer, restart);
-        connect(bridge.get(), &Bridge::viewChanged, maskTimer, restart);
+        // маску включаем после того, как углы доедут: иначе она обрежет их сразу
+        connect(bridge.get(), &Bridge::viewChanged, maskTimer, [this] {
+            if (maskTimer && window) maskTimer->start(window->mask().isEmpty() ? 420 : 60);
+        });
 
         if (startVisible) {
             if (maximized) window->showMaximized();

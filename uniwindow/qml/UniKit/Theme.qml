@@ -78,7 +78,7 @@ QtObject {
     // Must match WINDOW_CORNER_RADIUS in uniwindow/effects.py and
     // the native window QRegion so compositor blur and the QML glass surface
     // have exactly the same geometry.
-    property int radiusWindow: 24
+    property real radiusWindow: 24
     readonly property int radiusCover: 22
     readonly property string fontFamily: Qt.platform.os === "windows" ? "Segoe UI" : "Noto Sans"
     readonly property string monoFamily: Qt.platform.os === "windows" ? "Cascadia Mono" : "DejaVu Sans Mono"
