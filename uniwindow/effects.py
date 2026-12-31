@@ -335,6 +335,10 @@ _WM_NCPAINT = 0x0085
 _WM_NCACTIVATE = 0x0086
 _WM_NCUAHDRAWCAPTION = 0x00AE
 _WM_NCUAHDRAWFRAME = 0x00AF
+_WM_ACTIVATE = 0x0006
+_WM_SYSCOMMAND = 0x0112
+_SC_MINIMIZE = 0xF020
+_SC_RESTORE = 0xF120
 _DWMWA_NCRENDERING_POLICY = 2
 _DWMNCRP_DISABLED = 1
 _SWP_FLAGS = 0x0002 | 0x0001 | 0x0004 | 0x0010 | 0x0020  # NOMOVE|NOSIZE|NOZORDER|NOACTIVATE|FRAMECHANGED
@@ -347,6 +351,13 @@ _frame_allow = {"thickframe": True, "maximize": True, "minimize": True}
 def set_frame_features(*, thickframe: bool, maximize: bool, minimize: bool) -> None:
     """Which Windows frame abilities (snap, Win+arrows) stay enabled."""
     _frame_allow.update(thickframe=thickframe, maximize=maximize, minimize=minimize)
+    if _frame_reapply is not None:
+        _frame_reapply()
+
+
+def ensure_frame_style() -> None:
+    """Put the frame style back if something dropped it: without it Windows does
+    not animate the next minimize / restore."""
     if _frame_reapply is not None:
         _frame_reapply()
 
@@ -389,6 +400,7 @@ def _apply_frame_style(hwnd: int) -> None:
     style = int(get_long(handle, _GWL_STYLE))
     wanted = frame_style(style)
     if wanted != style:
+        log.debug("Frame style was 0x%08x, restoring 0x%08x", style & 0xFFFFFFFF, wanted & 0xFFFFFFFF)
         set_long(handle, _GWL_STYLE, wanted)
         user32.SetWindowPos(handle, None, 0, 0, 0, 0, _SWP_FLAGS)
 
@@ -466,6 +478,10 @@ def enable_native_frame_animations(window: QQuickWindow, app, backend: str) -> b
                         return False, 0
                     msg = wintypes.MSG.from_address(int(message))
                     if (msg.hwnd or 0) != self._target:
+                        return False, 0
+                    if msg.message == _WM_ACTIVATE or (
+                            msg.message == _WM_SYSCOMMAND and (msg.wParam & 0xFFF0) in (_SC_MINIMIZE, _SC_RESTORE)):
+                        ensure_frame_style()    # then let Windows carry on
                         return False, 0
                     if msg.message == _WM_NCCALCSIZE:
                         if msg.wParam:

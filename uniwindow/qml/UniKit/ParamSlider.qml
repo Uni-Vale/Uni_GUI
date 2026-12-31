@@ -15,6 +15,8 @@ Item {
     property string toolTip: ""
     property bool compact: false
     property color accentColor: Theme.accent
+    property real wheelStep: 0          // > 0: колесо мыши меняет значение на этот шаг
+    property real wheelRest: 0          // накопление мелких шагов тачпада
     readonly property bool dragging: slider.pressed
     signal committed(real value)
     signal moved(real value)
@@ -23,8 +25,28 @@ Item {
     opacity: enabled ? 1.0 : 0.38
 
     function syncFromBackend() {
-        if (!slider.pressed && Math.abs(slider.value - root.backendValue) > 0.0001)
+        // пока крутят колесо, запоздавший ответ не должен возвращать старое значение
+        if (!slider.pressed && !wheelHold.running && Math.abs(slider.value - root.backendValue) > 0.0001)
             slider.value = root.backendValue;
+    }
+
+    function wheel(delta) {
+        wheelRest += delta / 120;
+        var notches = Math.trunc(wheelRest);
+        if (notches === 0) return;
+        wheelRest -= notches;
+        var next = Math.max(from, Math.min(to, slider.value + notches * wheelStep));
+        if (Math.abs(next - slider.value) < 1e-9) return;
+        wheelHold.restart();
+        slider.value = next;
+        root.moved(slider.value);
+        root.committed(slider.value);
+    }
+    Timer { id: wheelHold; interval: 400; onTriggered: root.syncFromBackend() }
+    WheelHandler {
+        enabled: root.wheelStep > 0 && root.enabled
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function (event) { root.wheel(event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x); }
     }
 
     onBackendValueChanged: syncFromBackend()

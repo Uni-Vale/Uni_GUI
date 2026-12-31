@@ -268,6 +268,9 @@ class Bridge(QObject):
     @Slot()
     def minimizeWindow(self) -> None:
         if self.window is not None and self.feature_set.minimizable:
+            from . import effects
+
+            effects.ensure_frame_style()
             self.window.showMinimized()
 
     @Slot()

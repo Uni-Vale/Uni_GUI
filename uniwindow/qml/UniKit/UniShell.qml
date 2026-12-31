@@ -437,6 +437,9 @@ Window {
         property var fromImage: fadeFrom
         property var toImage: fadeTo
         property real progress: 0
+        property real fromRadius: 0                          // скругление прежнего вида
+        property real toRadius: win.cornerRadius             // и нового: углы меняются между ними
+        property vector2d itemSize: Qt.vector2d(width, height)
         anchors.fill: parent
         z: 900
         visible: win.crossfading
@@ -456,6 +459,7 @@ Window {
             win.crossfadeGrab = result;
             fadeFrom.source = result.url;
             fadeEffect.progress = 0;
+            fadeEffect.fromRadius = win.cornerRadius;
             win.crossfading = true;
             action();
             crossfadeRun.restart();

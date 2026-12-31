@@ -54,6 +54,7 @@ void applyFrameStyle(HWND hwnd) {
     const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     const LONG_PTR wanted = frameStyle(style);
     if (wanted == style) return;
+    qDebug() << "Frame style was" << Qt::hex << style << "- restoring" << wanted;
     SetWindowLongPtrW(hwnd, GWL_STYLE, wanted);
     SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -76,6 +77,12 @@ public:
         const MSG* msg = static_cast<const MSG*>(message);
         if (msg->hwnd != target_) return false;
         switch (msg->message) {
+        case WM_ACTIVATE:
+            ensureFrameStyle();                           // дальше обрабатывает Windows
+            return false;
+        case WM_SYSCOMMAND:
+            if ((msg->wParam & 0xFFF0) == SC_MINIMIZE || (msg->wParam & 0xFFF0) == SC_RESTORE) ensureFrameStyle();
+            return false;
         case WM_NCCALCSIZE:
             if (msg->wParam && IsZoomed(target_)) {      // развёрнутое окно с рамкой вылезает за экран
                 MONITORINFO info{};
@@ -111,6 +118,10 @@ QString applyNativeBlur(QQuickWindow* window) {
         setAttribute(hwnd, 34, 0xFFFFFFFEu);  // без 1px рамки
     }
     return "in-app";
+}
+
+void ensureFrameStyle() {
+    if (reapply) reapply();
 }
 
 void setFrameFeatures(bool thickframe, bool maximize, bool minimize) {

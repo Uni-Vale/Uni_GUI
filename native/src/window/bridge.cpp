@@ -1,4 +1,5 @@
 #include "bridge.h"
+#include "effects.h"
 
 namespace uni {
 
@@ -86,7 +87,9 @@ void Bridge::closeWindow() {
 }
 
 void Bridge::minimizeWindow() {
-    if (window && featureSet.get("minimizable")) window->showMinimized();
+    if (!window || !featureSet.get("minimizable")) return;
+    effects::ensureFrameStyle();
+    window->showMinimized();
 }
 
 void Bridge::toggleMaximize() {

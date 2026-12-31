@@ -16,5 +16,7 @@ QString applyNativeBlur(QQuickWindow* window);    // режим: "in-app" | "kwi
 // Windows: системные анимации и прилипание для окна без рамки. На других системах - нет.
 bool enableNativeFrame(QQuickWindow* window, const QString& backend);
 void setFrameFeatures(bool thickframe, bool maximize, bool minimize);
+// Windows: вернуть потерянный стиль рамки, иначе следующее сворачивание пройдёт без анимации.
+void ensureFrameStyle();
 
 }  // namespace uni::effects

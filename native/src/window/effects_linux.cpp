@@ -59,5 +59,6 @@ QString applyNativeBlur(QQuickWindow* window) {
 
 bool enableNativeFrame(QQuickWindow*, const QString&) { return false; }
 void setFrameFeatures(bool, bool, bool) {}
+void ensureFrameStyle() {}
 
 }  // namespace uni::effects
